@@ -1,10 +1,14 @@
 /* Red Strike Rules Assistant. Plain JS, no build step. Data: data/rules.js (RS_RULES), data/charts.js (RS_CHARTS), data/sop.js (RS_SOP). */
 (function(){
 "use strict";
-var VERSION = "1.0.0";
+var VERSION = "2.0.0";
 var D = document, R = window.RS_RULES || [], CH = window.RS_CHARTS || [], SOP = window.RS_SOP || [];
 var BYN = {}; R.forEach(function(s, i){ s.i = i; BYN[s.n] = s; });
+var SC = window.RS_SCEN || [], ER = window.RS_ERR || [];
+CH.push({id: "terrain-sheet-2024", t: "Terrain Chart (21 Feb 2024 sheet)", p: 0, r: ["11.1", "15.5.3.2"], w: 1934, h: 2898});
 var CHB = {}; CH.forEach(function(c){ CHB[c.id] = c; });
+var SCB = {}; SC.forEach(function(s){ SCB[s.id.toUpperCase()] = s; });
+var ERB = {}; ER.forEach(function(e){ (ERB[e.n] = ERB[e.n] || []).push(e); });
 function $(id){ return D.getElementById(id); }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
 var store = {
@@ -15,6 +19,25 @@ function d10(){ var a = new Uint32Array(1); try{ crypto.getRandomValues(a); }cat
 function num(v, d){ var n = parseFloat(v); return isFinite(n) ? n : (d || 0); }
 function sgn(n){ return n > 0 ? "+" + n : String(n); }
 $("ver").textContent = "v" + VERSION;
+
+/* ---------- Standard / Advanced / Optional rules in play ---------- */
+var MODE = store.get("mode", {std: true, adv: false}), OPT = store.get("opt", {});
+var ADVROOTS = ["8.3.1", "12.5", "13.1", "21", "22", "23", "24", "25", "26", "27", "28", "29"], STDONLY = ["13.2"];
+function under(n, roots){ return roots.some(function(r){ return n === r || n.indexOf(r + ".") === 0; }); }
+function optKey(n){ var m = /^30\.(\d+)/.exec(n); return m ? "30." + m[1] : null; }
+function kindOf(n){ return under(n, ADVROOTS) ? "adv" : under(n, STDONLY) ? "std" : optKey(n) ? "opt" : "core"; }
+function inPlay(n){ var k = kindOf(n); if(k === "adv") return !!MODE.adv; if(k === "std") return !!MODE.std; if(k === "opt") return !!OPT[optKey(n)]; return true; }
+function whyNot(n){ var k = kindOf(n); return k === "adv" ? "Advanced Game rule (tick Advanced)" : k === "std" ? "Standard Game only (tick Standard)" : k === "opt" ? "optional rule " + optKey(n) + " is switched off" : ""; }
+function tagHtml(n){ var k = kindOf(n); return k === "adv" ? "<span class='tag adv'>Advanced</span>" : k === "std" ? "<span class='tag std'>Standard</span>" : k === "opt" ? "<span class='tag opt'>Optional</span>" : ""; }
+function optCount(){ return Object.keys(OPT).filter(function(k){ return OPT[k]; }).length; }
+function modeText(){ return (MODE.std && MODE.adv) ? "Standard + Advanced" : MODE.adv ? "Advanced" : MODE.std ? "Standard" : "Core only"; }
+var MODEW = [];
+function modeChanged(){ store.set("mode", MODE); store.set("opt", OPT); $("mOpt").textContent = optCount() + " optional rule" + (optCount() === 1 ? "" : "s") + " on"; MODEW.forEach(function(f){ try{ f(); }catch(e){} }); }
+$("mStd").checked = !!MODE.std; $("mAdv").checked = !!MODE.adv;
+$("mStd").onchange = function(){ MODE.std = this.checked; modeChanged(); };
+$("mAdv").onchange = function(){ MODE.adv = this.checked; modeChanged(); };
+$("mOpt").onclick = function(e){ e.preventDefault(); show("rules"); setTimeout(function(){ var o = $("optBox"); if(o){ o.open = true; o.scrollIntoView({block: "start"}); } }, 30); };
+$("mOpt").textContent = optCount() + " optional rules on";
 
 /* ---------- rule refs ---------- */
 function refA(n, label){ var ok = !!BYN[n]; return "<a class='ref" + (ok ? "" : " dead") + "' data-r='" + esc(n) + "'>" + esc(label || n) + "</a>"; }
@@ -70,7 +93,9 @@ function openRule(n, noHist){
   var parent = s.n.indexOf(".") > 0 ? s.n.replace(/\.\d+$/, "") : null, deep = kids(n).length <= 14;
   var charts = CH.filter(function(c){ return c.r.some(function(r){ return r === n || n.indexOf(r + ".") === 0; }); });
   $("drBody").innerHTML = "<div class='row small' style='margin-bottom:6px'>" + (parent ? "Up: " + refA(parent, parent + " " + (BYN[parent] ? BYN[parent].t : "")) : "") +
-    " <a class='cref' data-page='rules-" + s.p + "'>Rulebook page " + s.p + "</a>" + charts.map(function(c){ return chartA(c.id); }).join("") + "</div>" + sectionHtml(s, deep);
+    " <a class='cref' data-page='rules-" + s.p + "'>Rulebook page " + s.p + "</a>" + charts.map(function(c){ return chartA(c.id); }).join("") + tagHtml(n) + "</div>" +
+    (inPlay(n) ? "" : "<div class='banner'>Not in play: " + esc(whyNot(n)) + ".</div>") +
+    (ERB[n] || []).map(function(e){ return "<div class='errbox'><b>March 2024 errata</b> <span class='small muted'>(already folded into these June 2024 living rules) <a class='cref' data-page='err-" + e.p + "'>sheet p." + e.p + "</a></span>" + e.x.map(function(p){ return "<div>" + linkText(p) + "</div>"; }).join("") + "</div>"; }).join("") + sectionHtml(s, deep);
   $("drBack").hidden = !HIST.length; $("drawer").hidden = false; $("drBody").scrollTop = 0;
 }
 $("drClose").addEventListener("click", function(){ $("drawer").hidden = true; HIST = []; });
@@ -80,13 +105,16 @@ $("drBack").addEventListener("click", function(){ var n = HIST.pop(); if(n) open
 var V = {s: 1, x: 0, y: 0, list: null, idx: 0};
 function vApply(){ $("vImg").style.transform = "translate(" + V.x + "px," + V.y + "px) scale(" + V.s + ")"; }
 function vFit(){ var b = $("vBody"), im = $("vImg"); if(!im.naturalWidth) return; var s = Math.min(b.clientWidth / im.naturalWidth, b.clientHeight / im.naturalHeight); if(im.naturalHeight > im.naturalWidth * 1.6) s = Math.min(1.2, b.clientWidth / im.naturalWidth); V.s = s; V.x = (b.clientWidth - im.naturalWidth * s) / 2; V.y = Math.max(0, (b.clientHeight - im.naturalHeight * s) / 2); vApply(); }
-function vZoom(f, cx, cy){ var b = $("vBody"); if(cx == null){ cx = b.clientWidth / 2; cy = b.clientHeight / 2; } var ns = Math.max(.1, Math.min(8, V.s * f)); V.x = cx - (cx - V.x) * ns / V.s; V.y = cy - (cy - V.y) * ns / V.s; V.s = ns; vApply(); }
-function vOpen(src, title, foot){ var im = $("vImg"); im.onload = vFit; im.src = src; $("vTitle").textContent = title; $("vFoot").innerHTML = foot || ""; $("viewer").hidden = false; if(im.complete && im.naturalWidth) vFit(); }
+function vZoom(f, cx, cy){ V.fit = false; var b = $("vBody"); if(cx == null){ cx = b.clientWidth / 2; cy = b.clientHeight / 2; } var ns = Math.max(.1, Math.min(8, V.s * f)); V.x = cx - (cx - V.x) * ns / V.s; V.y = cy - (cy - V.y) * ns / V.s; V.s = ns; vApply(); }
+function vPlace(){ var w = $("viewer"); if(w.dataset.placed) return; var ww = Math.min(860, innerWidth - 16), hh = Math.min(Math.round(innerHeight * .74), innerHeight - 16);
+  w.style.width = ww + "px"; w.style.height = hh + "px"; w.style.left = Math.max(8, (innerWidth - ww) / 2) + "px"; w.style.top = Math.max(8, (innerHeight - hh) / 4) + "px"; w.dataset.placed = 1; }
+function vOpen(src, title, foot){ vPlace(); V.fit = true; var im = $("vImg"); im.onload = vFit; im.src = src; $("vTitle").textContent = title; $("vFoot").innerHTML = foot || ""; $("viewer").hidden = false; if(im.complete && im.naturalWidth) vFit(); }
 function openChart(id){ var c = CHB[id]; if(!c) return; V.list = null; $("vPrev").hidden = $("vNext").hidden = true;
-  vOpen("charts/" + id + ".webp", c.t, (c.r.length ? "Rules: " + refs(c.r) : "") + " <a class='cref' data-page='aid-" + c.p + "'>Whole player aid page " + c.p + "</a>"); }
-function openPage(key){ var m = /^(rules|aid)-(\d+)$/.exec(key); if(!m) return; V.list = m[1]; V.idx = +m[2]; showPage(); }
-function showPage(){ var max = V.list === "rules" ? 60 : 12; V.idx = Math.max(1, Math.min(max, V.idx)); $("vPrev").hidden = $("vNext").hidden = false;
-  var pad = V.idx < 10 ? "0" + V.idx : V.idx; vOpen("pages/" + V.list + "-" + pad + ".webp", (V.list === "rules" ? "Rulebook page " : "Player aid page ") + V.idx + " of " + max, ""); }
+  vOpen("charts/" + id + ".webp", c.t, (c.r.length ? "Rules: " + refs(c.r) : "") + (c.p ? " <a class='cref' data-page='aid-" + c.p + "'>Whole player aid page " + c.p + "</a>" : " <span class='muted'>Separate terrain chart sheet, 21 Feb 2024</span>")); }
+var PGMAX = {rules: 60, aid: 12, sb: 48, err: 5}, PGNAME = {rules: "Rulebook page ", aid: "Player aid page ", sb: "Scenario book page ", err: "Errata sheet page "};
+function openPage(key){ var m = /^(rules|aid|sb|err)-(\d+)$/.exec(key); if(!m) return; V.list = m[1]; V.idx = +m[2]; showPage(); }
+function showPage(){ var max = PGMAX[V.list]; V.idx = Math.max(1, Math.min(max, V.idx)); $("vPrev").hidden = $("vNext").hidden = false;
+  var pad = V.idx < 10 ? "0" + V.idx : V.idx; vOpen("pages/" + V.list + "-" + pad + ".webp", PGNAME[V.list] + V.idx + " of " + max, ""); }
 $("vPrev").onclick = function(){ V.idx--; showPage(); }; $("vNext").onclick = function(){ V.idx++; showPage(); };
 $("vClose").onclick = function(){ $("viewer").hidden = true; $("vImg").removeAttribute("src"); };
 $("vFit").onclick = vFit; $("vIn").onclick = function(){ vZoom(1.4); }; $("vOut").onclick = function(){ vZoom(1 / 1.4); };
@@ -104,7 +132,17 @@ $("vFoot").addEventListener("click", function(e){ if(e.target.closest("a.ref")) 
   function up(e){ delete pts[e.pointerId]; last = null; }
   b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
   b.addEventListener("dblclick", function(e){ var r = b.getBoundingClientRect(); vZoom(2, e.clientX - r.left, e.clientY - r.top); });
-  window.addEventListener("resize", function(){ if(!$("viewer").hidden) vFit(); });
+  window.addEventListener("resize", function(){ if(!$("viewer").hidden && V.fit) vFit(); });
+  if(window.ResizeObserver) new ResizeObserver(function(){ if(!$("viewer").hidden && V.fit) vFit(); }).observe(b);
+  /* floating window: drag by the title bar, resize from the corner grip (CSS resize also works on desktop) */
+  var w = $("viewer"), hd = w.querySelector(".vh"), dr = null, rs = null;
+  hd.addEventListener("pointerdown", function(e){ if(e.target.closest("button,a")) return; dr = {x: e.clientX, y: e.clientY, l: w.offsetLeft, t: w.offsetTop}; try{ hd.setPointerCapture(e.pointerId); }catch(er){} });
+  hd.addEventListener("pointermove", function(e){ if(!dr) return; w.style.left = Math.min(innerWidth - 80, Math.max(80 - w.offsetWidth, dr.l + e.clientX - dr.x)) + "px"; w.style.top = Math.min(innerHeight - 40, Math.max(0, dr.t + e.clientY - dr.y)) + "px"; });
+  hd.addEventListener("pointerup", function(){ dr = null; }); hd.addEventListener("pointercancel", function(){ dr = null; });
+  var g = $("vGrip");
+  g.addEventListener("pointerdown", function(e){ e.stopPropagation(); rs = {x: e.clientX, y: e.clientY, w: w.offsetWidth, h: w.offsetHeight}; try{ g.setPointerCapture(e.pointerId); }catch(er){} });
+  g.addEventListener("pointermove", function(e){ if(!rs) return; w.style.width = Math.max(240, rs.w + e.clientX - rs.x) + "px"; w.style.height = Math.max(170, rs.h + e.clientY - rs.y) + "px"; });
+  g.addEventListener("pointerup", function(){ rs = null; }); g.addEventListener("pointercancel", function(){ rs = null; });
   D.addEventListener("keydown", function(e){ if(e.key === "Escape"){ if(!$("viewer").hidden) $("vClose").click(); else if(!$("drawer").hidden) $("drClose").click(); } });
 })();
 
@@ -395,34 +433,230 @@ TABS.missions = function(el){
 
 /* =================== RULES =================== */
 TABS.rules = function(el){
-  el.innerHTML = "<div class='card'><input type='search' id='rq' placeholder='Search the living rules (June 2024), e.g. repulse, CAP, 16.4.3.6' autocomplete='off'><div id='rres' style='margin-top:8px'></div></div><div class='card' id='rtree'></div>";
-  var tops = R.filter(function(s){ return s.n.indexOf(".") < 0; });
-  $("rtree").innerHTML = "<h2>Rulebook contents <a class='cref' data-page='rules-1'>Page scans</a></h2>" + tops.map(function(t){
-    return "<details class='ch'><summary>" + esc(t.n + ". " + t.t) + "</summary><ul>" + [t].concat(kids(t.n)).map(function(k){ var d = k.n.split(".").length - 1; return "<li data-r='" + k.n + "' style='padding-left:" + (d * 14) + "px'><b>" + k.n + "</b> " + esc(k.t) + "</li>"; }).join("") + "</ul></details>";
-  }).join("");
+  el.innerHTML = "<div class='card'><input type='search' id='rq' placeholder='Search the living rules (June 2024), e.g. repulse, CAP, 16.4.3.6' autocomplete='off'>" +
+    "<label class='chk small' style='margin-top:6px'><input type='checkbox' id='rAll'> Include rules not in play</label><div id='rres' style='margin-top:8px'></div></div>" +
+    "<details class='card' id='optBox'><summary><b>Optional rules (section 30)</b> <span class='small muted' id='optN'></span></summary><p class='small muted'>Ticked optional rules count as in play for search, the rule viewer and Ask.</p><div class='optgrid' id='optG'></div></details>" +
+    "<div class='card' id='rtree'></div>" +
+    "<details class='card'><summary><b>Errata &amp; Clarifications, March 2024</b> <span class='small muted'>(" + ER.length + " entries, already folded into the June 2024 living rules)</span></summary><div id='errL'></div></details>";
+  function drawTree(){
+    var tops = R.filter(function(s){ return s.n.indexOf(".") < 0; });
+    $("rtree").innerHTML = "<h2>Rulebook contents <a class='cref' data-page='rules-1'>Page scans</a> <span class='small muted'>" + esc(modeText()) + " game</span></h2>" + tops.map(function(t){
+      return "<details class='ch'><summary class='" + (inPlay(t.n) ? "" : "off") + "'>" + esc(t.n + ". " + t.t) + tagHtml(t.n) + "</summary><ul>" + [t].concat(kids(t.n)).map(function(k){ var d = k.n.split(".").length - 1; return "<li data-r='" + k.n + "' class='" + (inPlay(k.n) ? "" : "off") + "' style='padding-left:" + (d * 14) + "px'><b>" + k.n + "</b> " + esc(k.t) + (kindOf(k.n) !== kindOf(t.n) ? tagHtml(k.n) : "") + "</li>"; }).join("") + "</ul></details>";
+    }).join("");
+    $("optN").textContent = optCount() + " on";
+  }
+  $("optG").innerHTML = R.filter(function(s){ return /^30\.\d+$/.test(s.n); }).map(function(s){ return "<label class='chk small'><input type='checkbox' data-opt='" + s.n + "'" + (OPT[s.n] ? " checked" : "") + "> " + s.n + " " + esc(s.t) + "</label>"; }).join("");
+  $("optG").addEventListener("change", function(e){ var k = e.target.dataset.opt; if(k){ OPT[k] = e.target.checked; modeChanged(); } });
+  $("errL").innerHTML = ER.map(function(x){ return "<div class='errbox'><b>" + refA(x.n) + " " + esc(x.t) + "</b> <a class='cref' data-page='err-" + x.p + "'>sheet p." + x.p + "</a>" + x.x.map(function(p){ return "<div>" + linkText(p) + "</div>"; }).join("") + "</div>"; }).join("");
   $("rtree").addEventListener("click", function(e){ var li = e.target.closest("li[data-r]"); if(li) openRule(li.dataset.r); });
   var IDX = R.map(function(s){ return {s: s, t: (s.n + " " + s.t).toLowerCase(), x: s.x.join(" ").toLowerCase()}; });
   var tm = null;
   $("rq").addEventListener("input", function(){ clearTimeout(tm); tm = setTimeout(search, 120); });
+  $("rAll").addEventListener("change", search);
   $("rres").addEventListener("click", function(e){ var r = e.target.closest(".res"); if(r) openRule(r.dataset.n); });
   function search(){
-    var q = $("rq").value.trim().toLowerCase(), o = $("rres"); store.set("rq", q);
+    var q = $("rq").value.trim().toLowerCase(), o = $("rres"), all = $("rAll").checked; store.set("rq", q);
     if(q.length < 2){ o.innerHTML = ""; return; }
     if(/^\d{1,2}(\.\d{1,2})*\.?$/.test(q) && BYN[q.replace(/\.$/, "")]){ openRule(q.replace(/\.$/, "")); }
-    var words = q.split(/\s+/).filter(Boolean), hits = [];
-    IDX.forEach(function(e){
-      var sc = 0; words.forEach(function(w){ if(e.t.indexOf(w) >= 0) sc += 10; var c = e.x.split(w).length - 1; sc += Math.min(c, 8); if(c === 0 && e.t.indexOf(w) < 0) sc -= 100; });
-      if(e.t.indexOf(q) >= 0) sc += 25; if(sc > 0) hits.push({e: e, sc: sc});
-    });
-    hits.sort(function(a, b){ return b.sc - a.sc || a.e.s.i - b.e.s.i; });
-    o.innerHTML = hits.length ? "<div class='small muted'>" + hits.length + " section" + (hits.length === 1 ? "" : "s") + "</div>" + hits.slice(0, 40).map(function(hh){
+    var hits = rankRules(q, all ? null : inPlay, IDX), words = q.split(/\s+/).filter(Boolean);
+    o.innerHTML = hits.length ? "<div class='small muted'>" + hits.length + " section" + (hits.length === 1 ? "" : "s") + (all ? "" : " in play") + "</div>" + hits.slice(0, 40).map(function(hh){
       var s = hh.e.s, txt = s.x.join(" "), lo = txt.toLowerCase(), i = lo.indexOf(words[0]), sn = i < 0 ? txt.slice(0, 160) : (i > 60 ? "&hellip;" : "") + txt.slice(Math.max(0, i - 60), i + 140);
       sn = esc(sn.replace(/&hellip;/, "…")); words.forEach(function(w){ sn = sn.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); });
-      return "<div class='res' data-n='" + s.n + "'><div class='t'>" + s.n + " " + esc(s.t) + " <span class='small muted'>p." + s.p + "</span></div><div class='small'>" + sn + "&hellip;</div></div>";
-    }).join("") : "<p class='muted'>Nothing found. Try fewer words.</p>";
+      return "<div class='res" + (inPlay(s.n) ? "" : " off") + "' data-n='" + s.n + "'><div class='t'>" + s.n + " " + esc(s.t) + tagHtml(s.n) + " <span class='small muted'>p." + s.p + "</span></div><div class='small'>" + sn + "&hellip;</div></div>";
+    }).join("") : "<p class='muted'>Nothing found" + (all ? "" : " in play") + ". Try fewer words" + (all ? "" : ", or tick Include rules not in play") + ".</p>";
   }
+  drawTree(); MODEW.push(drawTree); MODEW.push(search);
   var last = store.get("rq", ""); if(last){ $("rq").value = last; search(); }
 };
+var RIDX = null;
+function rankRules(q, filt, idx){
+  idx = idx || RIDX || (RIDX = R.map(function(s){ return {s: s, t: (s.n + " " + s.t).toLowerCase(), x: s.x.join(" ").toLowerCase()}; }));
+  q = q.toLowerCase(); var words = q.split(/\s+/).filter(function(w){ return w.length > 1 || /\d/.test(w); }), hits = [];
+  if(!words.length) return hits;
+  idx.forEach(function(e){
+    if(filt && !filt(e.s.n)) return;
+    var sc = 0, miss = 0; words.forEach(function(w){ var inT = e.t.indexOf(w) >= 0, c = e.x.split(w).length - 1; if(inT) sc += 10; sc += Math.min(c, 8); if(c === 0 && !inT) miss++; });
+    if(miss > Math.floor(words.length / 3)) return; sc -= miss * 6;
+    if(e.t.indexOf(q) >= 0) sc += 25; if(e.s.n === q) sc += 100; if(sc > 0) hits.push({e: e, sc: sc});
+  });
+  hits.sort(function(a, b){ return b.sc - a.sc || a.e.s.i - b.e.s.i; });
+  return hits;
+}
+
+/* =================== SCENARIOS =================== */
+TABS.scen = function(el){
+  var kinds = ["Exercise", "Battle", "Campaign", "Example", "Play-through", "Notes"], lab = {Exercise: "Exercise scenarios", Battle: "Battle scenarios", Campaign: "Campaign scenarios", Example: "Rules examples", "Play-through": "B1 Fulda Gap play-throughs", Notes: "Designer's notes, OOB, resources"};
+  el.innerHTML = "<div class='grid'><div class='card'><h2>Scenario Book (June 2024) <a class='cref' data-page='sb-3'>Page scans</a></h2><input type='search' id='sq' placeholder='Filter, e.g. Fulda, Baltops, missile'><div id='sl'></div></div><div class='card' id='sv'><p class='muted'>Pick a scenario or example. Text is extracted from the PDF and the setup tables are easier to read on the page scan.</p></div></div>";
+  function list(){ var q = $("sq").value.trim().toLowerCase();
+    $("sl").innerHTML = kinds.map(function(k){ var it = SC.filter(function(s){ return s.k === k && (!q || (s.t + " " + s.x.join(" ")).toLowerCase().indexOf(q) >= 0); });
+      return it.length ? "<h3>" + lab[k] + "</h3><ul class='sc-list'>" + it.map(function(s){ return "<li data-s='" + s.id + "'>" + esc(s.t.replace(/^Scenario Book /, "")) + "</li>"; }).join("") + "</ul>" : ""; }).join("") || "<p class='muted'>Nothing matches.</p>"; }
+  $("sq").addEventListener("input", list); list();
+  $("sl").addEventListener("click", function(e){ var li = e.target.closest("[data-s]"); if(li) openScen(li.dataset.s); });
+};
+function openScen(id){
+  var s = SCB[String(id).toUpperCase()]; if(!s) return; if(!$("sv")){ show("scen"); }
+  $("sv").innerHTML = "<h2>" + esc(s.t) + "</h2><div class='row small'>" + s.p.map(function(p){ return "<a class='cref' data-page='sb-" + p + "'>Scenario book page " + p + "</a>"; }).join("") + "</div><div class='rt'>" + s.x.map(function(p){ return "<p>" + linkText(p) + "</p>"; }).join("") + "</div>";
+  $("sv").scrollIntoView({block: "start"});
+}
+
+/* =================== ASK =================== */
+var CHAT = [], SAMPLE = null, ABUSY = false;
+function apiKey(){ try{ return ["rsra", "nwra", "trlra", "gcacwra", "gtsra", "ocsra", "bcsra", "aslra"].map(function(p){ return localStorage.getItem(p + ":apikey"); }).filter(Boolean)[0] || ""; }catch(e){ return ""; } }
+function mdHtml(t){
+  var lines = String(t).split(/\n/), out = [], inL = false;
+  function fmt(s){ return s.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>"); }
+  lines.forEach(function(l){ var m = l.match(/^\s*[-*•]\s+(.*)$/);
+    if(m){ if(!inL){ out.push("<ul>"); inL = true; } out.push("<li>" + fmt(m[1]) + "</li>"); return; }
+    if(inL){ out.push("</ul>"); inL = false; } if(l.trim()) out.push("<p>" + fmt(l.replace(/^#+\s*/, "")) + "</p>"); });
+  if(inL) out.push("</ul>"); return out.join("");
+}
+function citeChip(c){
+  c = String(c).trim(); var m;
+  if(BYN[c]) return refA(c);
+  if((m = /^errata\s+(\d+(?:\.\d+)*)$/i.exec(c)) && ERB[m[1]]) return "<a class='cref' data-page='err-" + ERB[m[1]][0].p + "'>Errata " + esc(m[1]) + "</a>";
+  if((m = /^(?:scenario\s+|sb\s*)?([BC]\d|S\d{1,2}|SB\d{1,2})$/i.exec(c)) && SCB[m[1].toUpperCase()]) return "<a class='cref' data-scen='" + esc(m[1].toUpperCase()) + "'>" + esc(c) + "</a>";
+  if((m = /^chart\s+(.+)$/i.exec(c))){ var ch = findChart(m[1]); if(ch) return chartA(ch.id, ch.t); }
+  return null;
+}
+function answerHtml(text){
+  var keep = [];
+  var t = esc(String(text)).replace(/\[([^\]\n]{1,80})\]/g, function(m, inner){
+    var parts = inner.replace(/&amp;/g, "&").split(/\s*[;,]\s*/), any = false;
+    var out = parts.map(function(p){ var h = citeChip(p); if(h){ any = true; return h; } return esc(p); });
+    if(!any) return m; keep.push(out.join(" ")); return "\u0001" + (keep.length - 1) + "\u0001";
+  });
+  return mdHtml(t).replace(/\u0001(\d+)\u0001/g, function(m, i){ return keep[+i]; });
+}
+function findChart(q){ q = String(q).toLowerCase(); return CH.filter(function(c){ return c.id === q || c.t.toLowerCase() === q; })[0] || CH.filter(function(c){ return (c.t + " " + c.id).toLowerCase().indexOf(q) >= 0; })[0]; }
+function ruleObj(cite, n){
+  cite = String(cite || "").trim().replace(/^\[|\]$/g, ""); var m;
+  if((m = /^errata\s+(\d+(?:\.\d+)*)$/i.exec(cite))){ var es = ERB[m[1]]; if(!es) return {cite: cite, note: "No errata entry for that rule."};
+    return {cite: "Errata " + m[1], source: "Errata & Clarifications, March 2024 (already folded into the June 2024 living rules)", text: es.map(function(e){ return e.x.join("\n"); }).join("\n\n").slice(0, n)}; }
+  var sid = cite.replace(/^(scenario|sb)\s+/i, "").toUpperCase();
+  if(SCB[sid]){ var s = SCB[sid]; return {cite: s.id, title: s.t, source: "Scenario Book June 2024, page " + s.p.join("/"), kind: s.k, text: s.x.join("\n").slice(0, n)}; }
+  var r = BYN[cite.replace(/\.$/, "")];
+  if(!r) return {cite: cite, note: "No such rule. Use search_rules."};
+  var ks = kids(r.n), body = r.x.join("\n");
+  if(ks.length && ks.length <= 12) body += "\n\n" + ks.map(function(k){ return k.n + " " + k.t + ": " + k.x.join("\n"); }).join("\n\n");
+  var o = {cite: r.n, title: r.t, page: r.p, text: body.slice(0, n), subsections: ks.length ? ks.slice(0, 40).map(function(k){ return k.n + " " + k.t + (inPlay(k.n) ? "" : " (not in play)"); }) : undefined,
+    charts: CH.filter(function(c){ return c.r.some(function(x){ return x === r.n || r.n.indexOf(x + ".") === 0; }); }).map(function(c){ return c.t; }) };
+  if(!inPlay(r.n)) o.note = "NOT IN PLAY: " + whyNot(r.n) + ".";
+  if(ERB[r.n]) o.errata = "March 2024 errata exists for this rule (already folded in): cite [Errata " + r.n + "]";
+  return o;
+}
+function searchAll(q, n){
+  var hits = rankRules(q, inPlay).slice(0, n).map(function(h){ return ruleObj(h.e.s.n, 1400); });
+  var words = q.toLowerCase().split(/\s+/).filter(function(w){ return w.length > 2; });
+  var sb = SC.map(function(s){ var hay = (s.t + " " + s.x.join(" ")).toLowerCase(), sc = 0; words.forEach(function(w){ sc += Math.min(4, hay.split(w).length - 1); if(s.t.toLowerCase().indexOf(w) >= 0) sc += 8; }); return {s: s, sc: sc}; })
+    .filter(function(x){ return x.sc >= Math.max(2, words.length); }).sort(function(a, b){ return b.sc - a.sc; }).slice(0, 3)
+    .map(function(x){ return {cite: x.s.id, title: x.s.t, kind: x.s.k, snippet: x.s.x.join(" ").slice(0, 500)}; });
+  var notInPlay = rankRules(q, function(k){ return !inPlay(k); }).slice(0, 3).map(function(h){ return {cite: h.e.s.n, title: h.e.s.t, why: whyNot(h.e.s.n)}; });
+  return {rules: hits, scenario_book: sb, not_in_play_matches: notInPlay};
+}
+function directSample(msgs, opts){
+  var key = apiKey(); if(!key) return Promise.reject({code: "no_key", message: "Add your Anthropic API key below first."});
+  var model = ($("apiModel") && $("apiModel").value) || "claude-sonnet-5-5";
+  var tools = opts.tools.map(function(t){ return {name: t.name, description: t.description, input_schema: t.inputSchema}; });
+  var convo = msgs.map(function(m){ return {role: m.role, content: m.content}; }), text = "", rounds = 0;
+  function call(){
+    return fetch("https://api.anthropic.com/v1/messages", {method: "POST",
+      headers: {"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true"},
+      body: JSON.stringify({model: model, max_tokens: 2000, tools: tools, messages: convo})})
+    .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw {code: r.status === 429 ? "rate_limited" : "api", message: (j.error && j.error.message) || ("HTTP " + r.status)}; return j; }); })
+    .then(function(j){
+      var parts = j.content || [], uses = parts.filter(function(c){ return c.type === "tool_use"; });
+      text = parts.filter(function(c){ return c.type === "text"; }).map(function(c){ return c.text; }).join("\n").trim() || text;
+      if(j.stop_reason !== "tool_use" || !uses.length || ++rounds > 8) return {text: text};
+      if(text && opts.onText) opts.onText({text: text});
+      convo.push({role: "assistant", content: parts});
+      convo.push({role: "user", content: uses.map(function(u){ var t = opts.tools.filter(function(x){ return x.name === u.name; })[0], out;
+        try{ out = t ? t.execute(u.input || {}) : {error: "unknown tool"}; }catch(e){ out = {error: String(e && e.message || e)}; }
+        return {type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out)}; })});
+      return call();
+    });
+  }
+  return call();
+}
+TABS.ask = function(el){
+  el.innerHTML = "<div class='card'><h2>Ask the rules</h2><p class='small muted' id='askInfo'></p><div class='thread' id='askThread'></div>" +
+    "<form id='askF'><textarea class='ask' id='askQ' placeholder='Ask a rules question… (Ctrl/Cmd+Enter to send)' aria-label='Your question'></textarea>" +
+    "<div class='row' style='margin-top:8px'><button class='btn primary' id='askB'>Ask</button><button type='button' class='btn sm' id='askClr'>New conversation</button>" +
+    "<label class='chk'><input type='checkbox' id='askGrump'> Grumpy grognard voice</label></div></form><div class='row' id='askEx' style='margin-top:10px'></div>" +
+    "<p class='small muted' id='askNote'></p>" +
+    "<details id='apiBox' style='margin-top:8px'><summary class='small' style='cursor:pointer'>Claude API key (needed outside the Claude app)</summary>" +
+    "<div class='row' style='margin-top:8px'><label class='f' style='flex:1 1 260px'>Anthropic API key<input type='password' id='apiKey' autocomplete='off' placeholder='sk-ant-...'></label>" +
+    "<label class='f'>Model<select id='apiModel'><option value='claude-sonnet-5-5'>Sonnet 5.5 (fast, cheap)</option><option value='claude-opus-5-5'>Opus 5.5 (smartest)</option><option value='claude-haiku-5-5'>Haiku 5.5 (cheapest)</option></select></label>" +
+    "<button type='button' class='btn sm' id='apiSave' style='margin-top:14px'>Save</button></div>" +
+    "<p class='small muted' id='apiMsg'>Kept only in this browser on this device and sent only to api.anthropic.com. Each question bills your Anthropic account a few cents. A key saved in any of the other rules assistants on this site is reused.</p></details></div>";
+  function info(){
+    $("askInfo").innerHTML = "Answers come only from the June 2024 living rules in play (" + esc(modeText()) + " game, " + optCount() + " optional rules on), the March 2024 errata and the June 2024 Scenario Book. Change what is in play with the checkboxes at the top.";
+    var ex = MODE.adv ? ["How do WP Lines of Communication get interdicted?", "How does Advanced Game detection work?", "What can Special Forces raids hit?"] : ["How do I work out ground combat odds and column shifts?", "When can a unit Repulse?", "How does CAP intercept a raid?"];
+    ex.push("What are the victory conditions for C1 99 Red Balloons?");
+    $("askEx").innerHTML = ex.map(function(q){ return "<button class='pillbtn' type='button' data-q='" + esc(q) + "'>" + esc(q) + "</button>"; }).join(" ");
+  }
+  info(); MODEW.push(info);
+  function draw(){
+    $("askThread").innerHTML = CHAT.map(function(m){
+      if(m.role === "user") return "<div class='qq'>" + esc(m.content) + "</div>";
+      return "<div class='aa rt" + (m.err ? " err" : "") + "'>" + (m.content ? answerHtml(m.content) : "<p class='muted'>Checking the rules…</p>") +
+        (m.used && m.used.length ? "<p class='small muted'>Looked up: " + m.used.slice(0, 16).map(function(r){ return citeChip(r) || esc(r); }).join(" ") + "</p>" : "") + "</div>";
+    }).join("");
+  }
+  function ask(){
+    var q = $("askQ").value.trim(); if(!q || ABUSY) return;
+    if(!SAMPLE && !apiKey()){ $("askNote").textContent = "Add your Anthropic API key below to use Ask here. Everything else works without it."; $("apiBox").open = true; return; }
+    var run = SAMPLE || directSample; ABUSY = true; $("askB").disabled = true; $("askQ").value = "";
+    CHAT.push({role: "user", content: q}); var ans = {role: "assistant", content: "", used: []}; CHAT.push(ans); draw();
+    var opts = R.filter(function(s){ return /^30\.\d+$/.test(s.n) && OPT[s.n]; }).map(function(s){ return s.n + " " + s.t; });
+    var tr = store.get("turn", null);
+    var brief = "You are the rules referee for Red Strike (VUCA Simulations, design Yves Rettel): air, land and naval combat in Central Europe 1989.\n" +
+      "Sources: the June 2024 Living Rules (cite bare numbers like [15.5.4]), the March 2024 Errata & Clarifications sheet (already folded into the living rules; cite [Errata 15.5.3.3]) and the June 2024 Scenario Book (cite scenario ids like [C1], [B3], [S5] or example pages like [SB23]).\n" +
+      "Game mode: " + modeText() + " game. " + (MODE.adv ? "Advanced Game rules (sections 21-29, 8.3.1, 12.5, 13.1) are in play." : "Advanced Game rules (sections 21-29, 8.3.1, 12.5, 13.1) are NOT in play.") + (MODE.std ? " Standard Game detection 13.2 is in play." : " Standard-only rule 13.2 is NOT in play.") + "\n" +
+      "Optional rules in play: " + (opts.length ? opts.join("; ") : "none") + ".\n" +
+      (tr ? "Turn tracker: Game Turn " + tr.gt + ", initiative " + tr.init + ".\n" : "") +
+      "Dice: d10, 0 counts as 10; missile hits use 1d100.\n" +
+      "Charts are images on the Charts tab; you cannot read them. When an answer needs a value from a table, name the chart, e.g. [chart Ground Combat Results Table]. Rule results list related charts.\n" +
+      "Precedence: scenario special rules beat the rulebook for that scenario; the living rules already include the errata.\n" +
+      "Answer ONLY from what your tools return. Search first; search again with other words or rule numbers if needed; use get_rule for full text and subsections.\n" +
+      "Rules marked NOT IN PLAY don't apply; if the answer needs one, say what to switch on (tick Advanced, or the optional rule).\n" +
+      "Cite each rule in square brackets with its exact cite. If the rules in play don't settle it, say so; never invent a ruling.\n" +
+      "Text was extracted from the PDFs and may have small glitches (letter-spaced headings); numbers and wording are the book's.\n" +
+      "Format: the ruling in one or two sentences, then short bullets with reasoning and citations. No preamble." +
+      ($("askGrump").checked ? "\nVoice: a cantankerous, profane, snarky old grognard, but the ruling and citations stay exact." : "");
+    var msgs = CHAT.slice(0, -1).filter(function(x){ return x.content; }).map(function(x, i, arr){ return {role: x.role, content: x.role === "user" && i === arr.length - 1 ? brief + "\n\nQuestion: " + x.content : x.content}; });
+    function note(r){ if(r && ans.used.indexOf(r) < 0) ans.used.push(r); }
+    var tools = [
+      {name: "search_rules", description: "Search Red Strike rules in play by words or rule number. Returns up to 8 rules (cite, title, text, subsections, charts, notes), matching Scenario Book chunks, and rules that matched but are not in play.",
+        inputSchema: {type: "object", properties: {query: {type: "string"}}, required: ["query"]},
+        execute: function(x){ var r = searchAll(String(x.query || ""), 8); r.rules.forEach(function(y){ note(y.cite); }); return r; }},
+      {name: "get_rule", description: "Full text of one rule by cite (e.g. 15.5.4, 16.4.3.6), an errata entry (Errata 15.5.3.3), a scenario (C1, B3, S5) or a scenario-book example page (SB23). Says if a rule is not in play.",
+        inputSchema: {type: "object", properties: {cite: {type: "string"}}, required: ["cite"]},
+        execute: function(x){ var r = ruleObj(x.cite, 6000); if(!/^No /.test(r.note || "")) note(r.cite); return r; }},
+      {name: "list_charts", description: "List the chart images (title, related rules) so you can point the player at the right one.",
+        inputSchema: {type: "object", properties: {}},
+        execute: function(){ return CH.map(function(c){ return {title: c.t, rules: c.r}; }); }}
+    ];
+    run(msgs, {tools: tools, cache: false, modelTier: "default", onText: function(x){ ans.content = x.text; draw(); }})
+      .then(function(r){ ans.content = (r && r.text) || ans.content || "No answer came back."; })
+      .catch(function(err){ ans.err = true; ans.content = err && err.code === "rate_limited" ? "Too many questions too fast. Give it a minute." : err && err.code === "not_granted" ? "Ask needs your OK to use Claude in this page." : err && err.code === "no_key" ? err.message : "That failed: " + ((err && err.message) || "unknown error"); })
+      .then(function(){ ABUSY = false; $("askB").disabled = false; draw(); });
+  }
+  $("askF").addEventListener("submit", function(e){ e.preventDefault(); ask(); });
+  $("askQ").addEventListener("keydown", function(e){ if(e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
+  $("askClr").onclick = function(){ CHAT = []; draw(); };
+  $("askGrump").checked = store.get("grump", true); $("askGrump").onchange = function(){ store.set("grump", this.checked); };
+  $("askEx").addEventListener("click", function(e){ var b = e.target.closest("[data-q]"); if(b){ $("askQ").value = b.getAttribute("data-q"); $("askQ").focus(); } });
+  $("askThread").addEventListener("click", function(e){ var s = e.target.closest("[data-scen]"); if(s){ e.preventDefault(); show("scen"); openScen(s.dataset.scen); } });
+  $("apiKey").value = apiKey();
+  try{ $("apiModel").value = localStorage.getItem("rsra:apimodel") || "claude-sonnet-5-5"; }catch(e){}
+  $("apiSave").onclick = function(){ try{ localStorage.setItem("rsra:apikey", $("apiKey").value.trim()); localStorage.setItem("rsra:apimodel", $("apiModel").value); }catch(e){} $("apiMsg").textContent = $("apiKey").value.trim() ? "Saved on this device." : "Key removed."; $("askNote").textContent = ""; };
+  $("askNote").textContent = SAMPLE ? "" : apiKey() ? "Using your saved API key." : "Outside the Claude app, Ask needs your Anthropic API key (below). Everything else works without it.";
+  draw();
+};
+(function hook(tries){
+  if(window.claude && typeof window.claude.use === "function"){ window.claude.use("sample").then(function(s){ SAMPLE = s || null; if(s && $("askNote")) $("askNote").textContent = ""; }).catch(function(){}); }
+  else if(tries < 40) setTimeout(function(){ hook(tries + 1); }, 250);
+})(0);
 
 /* =================== CHARTS =================== */
 TABS.charts = function(el){
@@ -430,7 +664,7 @@ TABS.charts = function(el){
     Array.apply(null, Array(12)).map(function(_, i){ return "<a class='cref' data-page='aid-" + (i + 1) + "'>" + (i + 1) + "</a>"; }).join("") + "</span></div><div class='cgrid' id='cgrid'></div>";
   function draw(){ var q = $("cq").value.trim().toLowerCase();
     $("cgrid").innerHTML = CH.filter(function(c){ return !q || (c.t + " " + c.id + " " + c.r.join(" ")).toLowerCase().indexOf(q) >= 0; }).map(function(c){
-      return "<div class='ccard' data-c='" + c.id + "'><img loading='lazy' src='charts/" + c.id + ".webp' alt='" + esc(c.t) + "'><div>" + esc(c.t) + "<small>Player aid p." + c.p + (c.r.length ? " · [" + c.r.join("] [") + "]" : "") + "</small></div></div>"; }).join(""); }
+      return "<div class='ccard' data-c='" + c.id + "'><img loading='lazy' src='charts/" + c.id + ".webp' alt='" + esc(c.t) + "'><div>" + esc(c.t) + "<small>" + (c.p ? "Player aid p." + c.p : "Terrain sheet 2024") + (c.r.length ? " · [" + c.r.join("] [") + "]" : "") + "</small></div></div>"; }).join(""); }
   $("cq").addEventListener("input", draw); draw();
 };
 
@@ -459,7 +693,7 @@ TABS.about = function(el){
   el.addEventListener("click", function(e){
     var t = e.target.closest("[data-theme]"); if(t){ var v = t.dataset.theme; if(v === "auto") D.documentElement.removeAttribute("data-theme"); else D.documentElement.setAttribute("data-theme", v); store.set("theme", v); }
     if(e.target.id === "offline"){ var files = CH.map(function(c){ return "charts/" + c.id + ".webp"; }), i;
-      for(i = 1; i <= 60; i++) files.push("pages/rules-" + (i < 10 ? "0" : "") + i + ".webp"); for(i = 1; i <= 12; i++) files.push("pages/aid-" + (i < 10 ? "0" : "") + i + ".webp");
+      for(i = 1; i <= 60; i++) files.push("pages/rules-" + (i < 10 ? "0" : "") + i + ".webp"); for(i = 1; i <= 12; i++) files.push("pages/aid-" + (i < 10 ? "0" : "") + i + ".webp"); for(i = 1; i <= 48; i++) files.push("pages/sb-" + (i < 10 ? "0" : "") + i + ".webp"); for(i = 1; i <= 5; i++) files.push("pages/err-0" + i + ".webp");
       var n = 0; $("offMsg").textContent = "Fetching " + files.length + " files…";
       Promise.all(files.map(function(f){ return fetch(f).then(function(){ n++; $("offMsg").textContent = n + " of " + files.length; }, function(){}); })).then(function(){ $("offMsg").textContent = "Done: " + n + " of " + files.length + " files saved for offline use."; }); }
   });

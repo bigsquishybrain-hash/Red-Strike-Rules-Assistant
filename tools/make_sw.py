@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Regenerate app/sw.js with the full asset list. Run after changing any file in app/."""
+"""Regenerate sw.js with the full asset list. Run after changing any file in app/."""
 import os, hashlib, json
-APP = os.path.join(os.path.dirname(__file__), "..", "app")
+APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 core, heavy, h = [], [], hashlib.sha1()
-for root, _, files in os.walk(APP):
+for root, dirs, files in os.walk(APP):
+    dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not (os.path.abspath(root) == os.path.abspath(APP) and d == "tools"))
     for f in sorted(files):
+        if f.startswith(".") or f in ("README.md",): continue
         p = os.path.relpath(os.path.join(root, f), APP).replace(os.sep, "/")
         if p == "sw.js": continue
         h.update(p.encode()); h.update(open(os.path.join(root, f), "rb").read())

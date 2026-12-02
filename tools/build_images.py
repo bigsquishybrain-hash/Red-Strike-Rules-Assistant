@@ -4,7 +4,7 @@ Usage: python3 tools/build_images.py PLAYER_AID.pdf RULES.pdf
 Needs poppler-utils (pdftoppm) and Pillow. Crop boxes in tools/charts.json are at 100 dpi."""
 import json, os, subprocess, sys, tempfile
 from PIL import Image
-HERE = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(HERE, "..", "app")
+HERE = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(HERE, "..")
 aid, rules = sys.argv[1], sys.argv[2]
 tmp = tempfile.mkdtemp()
 subprocess.run(["pdftoppm", "-r", "200", "-png", aid, os.path.join(tmp, "aid")], check=True)

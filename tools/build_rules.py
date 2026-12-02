@@ -1,4 +1,4 @@
-# Build app/data/rules.js from the Red Strike living rulebook PDF.
+# Build data/rules.js from the Red Strike living rulebook PDF.
 # usage: python3 tools/build_rules.py RULES.pdf
 # Text is pulled column by column (pdftotext -x/-W) so the two-column layout reads in order.
 import sys, re, json, subprocess, os
@@ -41,6 +41,6 @@ for s in secs:
         else: buf = (buf + " " + ln).strip()
     if buf: paras.append(buf)
     out.append({"n": s["n"], "t": s["t"], "p": s["p"], "x": paras})
-os.makedirs("app/data", exist_ok=True)
-open("app/data/rules.js", "w").write("window.RS_RULES=" + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
+open(os.path.join(ROOT, "data", "rules.js"), "w").write("window.RS_RULES=" + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
 print(len(out), "sections;", sum(len(" ".join(o["x"])) for o in out) // 1024, "KB text")

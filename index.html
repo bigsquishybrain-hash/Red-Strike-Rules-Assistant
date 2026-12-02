@@ -23,24 +23,32 @@
     <button class="die-btn" id="hdrDie" title="Roll 1d10 (0 counts as 10)"><span class="die" id="hdrDieVal">?</span><span class="lbl">1d10</span></button>
     <span class="ver" id="ver"></span>
   </div>
+  <div class="modebar"><span class="small muted">Rules in play:</span>
+    <label class="chk"><input type="checkbox" id="mStd"> Standard</label>
+    <label class="chk"><input type="checkbox" id="mAdv"> Advanced</label>
+    <a class="small" id="mOpt" href="#" data-goopt="1"></a></div>
   <nav id="tabs" role="tablist">
     <button data-tab="turn">Turn</button>
+    <button data-tab="ask">Ask</button>
     <button data-tab="combat">Ground Combat</button>
     <button data-tab="air">Air &amp; Naval</button>
     <button data-tab="missions">Missions</button>
     <button data-tab="rules">Rules</button>
     <button data-tab="charts">Charts</button>
+    <button data-tab="scen">Scenarios</button>
     <button data-tab="dice">Dice</button>
     <button data-tab="about">About</button>
   </nav>
 </header>
 <main>
   <section class="panel" id="p-turn" hidden></section>
+  <section class="panel" id="p-ask" hidden></section>
   <section class="panel" id="p-combat" hidden></section>
   <section class="panel" id="p-air" hidden></section>
   <section class="panel" id="p-missions" hidden></section>
   <section class="panel" id="p-rules" hidden></section>
   <section class="panel" id="p-charts" hidden></section>
+  <section class="panel" id="p-scen" hidden></section>
   <section class="panel" id="p-dice" hidden></section>
   <section class="panel" id="p-about" hidden></section>
 </main>
@@ -55,10 +63,12 @@
     <button class="btn sm" id="vClose">Close</button></div>
   <div class="vb" id="vBody"><img id="vImg" alt=""></div>
   <div class="vf" id="vFoot"></div>
+  <div class="vgrip" id="vGrip" title="Drag to resize"></div>
 </div>
 <script src="data/rules.js"></script>
 <script src="data/charts.js"></script>
 <script src="data/sop.js"></script>
+<script src="data/extra.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
