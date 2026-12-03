@@ -102,13 +102,18 @@ $("drClose").addEventListener("click", function(){ $("drawer").hidden = true; HI
 $("drBack").addEventListener("click", function(){ var n = HIST.pop(); if(n) openRule(n, true); });
 
 /* ---------- image viewer (charts and page scans), with pan and pinch zoom ---------- */
-var V = {s: 1, x: 0, y: 0, list: null, idx: 0};
-function vApply(){ $("vImg").style.transform = "translate(" + V.x + "px," + V.y + "px) scale(" + V.s + ")"; }
-function vFit(){ var b = $("vBody"), im = $("vImg"); if(!im.naturalWidth) return; var s = Math.min(b.clientWidth / im.naturalWidth, b.clientHeight / im.naturalHeight); if(im.naturalHeight > im.naturalWidth * 1.6) s = Math.min(1.2, b.clientWidth / im.naturalWidth); V.s = s; V.x = (b.clientWidth - im.naturalWidth * s) / 2; V.y = Math.max(0, (b.clientHeight - im.naturalHeight * s) / 2); vApply(); }
-function vZoom(f, cx, cy){ V.fit = false; var b = $("vBody"); if(cx == null){ cx = b.clientWidth / 2; cy = b.clientHeight / 2; } var ns = Math.max(.1, Math.min(8, V.s * f)); V.x = cx - (cx - V.x) * ns / V.s; V.y = cy - (cy - V.y) * ns / V.s; V.s = ns; vApply(); }
+var V = {s: 1, list: null, idx: 0, fit: true};
+/* the image is laid out at its zoomed size inside a scrolling box, so tall charts scroll vertically (wheel, scrollbar, touch) */
+function vApply(){ var im = $("vImg"); if(!im.naturalWidth) return; im.style.width = Math.round(im.naturalWidth * V.s) + "px"; im.style.height = "auto"; }
+function vFitZ(){ var b = $("vBody"), im = $("vImg"); return Math.min(1.25, (b.clientWidth - 4) / im.naturalWidth); }
+function vFit(){ var im = $("vImg"); if(!im.naturalWidth) return; V.s = vFitZ(); V.fit = true; vApply(); }
+function vZoom(f, cx, cy){ var b = $("vBody"), im = $("vImg"); if(!im.naturalWidth) return; V.fit = false;
+  var r = b.getBoundingClientRect(), px = cx == null ? b.clientWidth / 2 : cx, py = cy == null ? b.clientHeight / 2 : cy;
+  var ux = (b.scrollLeft + px) / V.s, uy = (b.scrollTop + py) / V.s, ns = Math.max(.1, Math.min(8, V.s * f));
+  V.s = ns; vApply(); b.scrollLeft = ux * ns - px; b.scrollTop = uy * ns - py; }
 function vPlace(){ var w = $("viewer"); if(w.dataset.placed) return; var ww = Math.min(860, innerWidth - 16), hh = Math.min(Math.round(innerHeight * .74), innerHeight - 16);
   w.style.width = ww + "px"; w.style.height = hh + "px"; w.style.left = Math.max(8, (innerWidth - ww) / 2) + "px"; w.style.top = Math.max(8, (innerHeight - hh) / 4) + "px"; w.dataset.placed = 1; }
-function vOpen(src, title, foot){ vPlace(); V.fit = true; var im = $("vImg"); im.onload = vFit; im.src = src; $("vTitle").textContent = title; $("vFoot").innerHTML = foot || ""; $("viewer").hidden = false; if(im.complete && im.naturalWidth) vFit(); }
+function vOpen(src, title, foot){ vPlace(); V.fit = true; var im = $("vImg"); im.onload = function(){ vFit(); $("vBody").scrollTop = 0; $("vBody").scrollLeft = 0; }; im.src = src; $("vTitle").textContent = title; $("vFoot").innerHTML = foot || ""; $("viewer").hidden = false; if(im.complete && im.naturalWidth) vFit(); }
 function openChart(id){ var c = CHB[id]; if(!c) return; V.list = null; $("vPrev").hidden = $("vNext").hidden = true;
   vOpen("charts/" + id + ".webp", c.t, (c.r.length ? "Rules: " + refs(c.r) : "") + (c.p ? " <a class='cref' data-page='aid-" + c.p + "'>Whole player aid page " + c.p + "</a>" : " <span class='muted'>Separate terrain chart sheet, 21 Feb 2024</span>")); }
 var PGMAX = {rules: 60, aid: 12, sb: 48, err: 5}, PGNAME = {rules: "Rulebook page ", aid: "Player aid page ", sb: "Scenario book page ", err: "Errata sheet page "};
@@ -120,16 +125,15 @@ $("vClose").onclick = function(){ $("viewer").hidden = true; $("vImg").removeAtt
 $("vFit").onclick = vFit; $("vIn").onclick = function(){ vZoom(1.4); }; $("vOut").onclick = function(){ vZoom(1 / 1.4); };
 $("vFoot").addEventListener("click", function(e){ if(e.target.closest("a.ref")) $("viewer").hidden = true; });
 (function(){
-  var b = $("vBody"), pts = {}, last = null;
-  b.addEventListener("wheel", function(e){ e.preventDefault(); var r = b.getBoundingClientRect(); vZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
-  b.addEventListener("pointerdown", function(e){ pts[e.pointerId] = {x: e.clientX, y: e.clientY}; try{ b.setPointerCapture(e.pointerId); }catch(er){} last = null; });
-  b.addEventListener("pointermove", function(e){
-    if(!pts[e.pointerId]) return; var ids = Object.keys(pts), r = b.getBoundingClientRect();
-    if(ids.length === 1){ V.x += e.clientX - pts[e.pointerId].x; V.y += e.clientY - pts[e.pointerId].y; pts[e.pointerId] = {x: e.clientX, y: e.clientY}; vApply(); return; }
-    pts[e.pointerId] = {x: e.clientX, y: e.clientY}; var a = pts[ids[0]], c = pts[ids[1]], d = Math.hypot(a.x - c.x, a.y - c.y), mx = (a.x + c.x) / 2 - r.left, my = (a.y + c.y) / 2 - r.top;
-    if(last){ vZoom(d / last.d, mx, my); V.x += mx - last.mx; V.y += my - last.my; vApply(); } last = {d: d, mx: mx, my: my};
-  });
-  function up(e){ delete pts[e.pointerId]; last = null; }
+  var b = $("vBody"), pts = {}, pan = null, pinch = null;
+  b.addEventListener("wheel", function(e){ if(!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); var r = b.getBoundingClientRect(); vZoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  b.addEventListener("pointerdown", function(e){ pts[e.pointerId] = e; var p = Object.keys(pts).map(function(k){ return pts[k]; });
+    if(p.length === 2){ pinch = Math.hypot(p[0].clientX - p[1].clientX, p[0].clientY - p[1].clientY); pan = null; return; }
+    if(e.pointerType === "mouse"){ pan = {x: e.clientX, y: e.clientY, l: b.scrollLeft, t: b.scrollTop}; try{ b.setPointerCapture(e.pointerId); }catch(er){} b.style.cursor = "grabbing"; } });
+  b.addEventListener("pointermove", function(e){ if(pts[e.pointerId]) pts[e.pointerId] = e; var p = Object.keys(pts).map(function(k){ return pts[k]; });
+    if(pinch && p.length === 2){ var d = Math.hypot(p[0].clientX - p[1].clientX, p[0].clientY - p[1].clientY), r = b.getBoundingClientRect(); if(d > 0){ vZoom(d / pinch, (p[0].clientX + p[1].clientX) / 2 - r.left, (p[0].clientY + p[1].clientY) / 2 - r.top); pinch = d; } return; }
+    if(pan){ b.scrollLeft = pan.l - (e.clientX - pan.x); b.scrollTop = pan.t - (e.clientY - pan.y); } });
+  function up(e){ delete pts[e.pointerId]; if(Object.keys(pts).length < 2) pinch = null; pan = null; b.style.cursor = ""; }
   b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
   b.addEventListener("dblclick", function(e){ var r = b.getBoundingClientRect(); vZoom(2, e.clientX - r.left, e.clientY - r.top); });
   window.addEventListener("resize", function(){ if(!$("viewer").hidden && V.fit) vFit(); });
@@ -173,7 +177,7 @@ TABS.turn = function(el){
     h += "</ul><div class='row' style='margin-top:12px'><button class='btn' id='stPrev'" + (st.stage === 0 && st.gt === 1 ? " disabled" : "") + ">&larr; Back</button><span class='spacer'></span>" +
       "<button class='btn primary' id='stNext'>" + (st.stage === SOP.length - 1 ? "Start Game Turn " + (st.gt + 1) + " &rarr;" : "Next: " + esc(SOP[st.stage + 1].name) + " &rarr;") + "</button></div></div>";
     h += "<div class='card small muted'>Tick steps as you go; the tracker remembers where you are on this device. The full Sequence of Play and Action Stage summaries are on the player aid: " +
-      chartA("sequence-of-play") + chartA("action-stage-1") + chartA("action-stage-2") + chartA("action-stage-3") + " <button class='btn sm' id='turnReset'>Reset tracker</button></div>";
+      chartA("sequence-of-play") + chartA("strategic-stage") + chartA("administrative-stage") + chartA("action-stage-1") + chartA("action-stage-2") + chartA("action-stage-3") + " <button class='btn sm' id='turnReset'>Reset tracker</button></div>";
     el.innerHTML = h;
   }
   el.addEventListener("click", function(e){

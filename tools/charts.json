@@ -11,6 +11,8 @@
  {"id":"sf-recon-casualties","p":1,"b":[505,725,812,800],"t":"Special Forces Recon Mission Casualties","r":[]},
  {"id":"sf-raid","p":1,"b":[505,800,812,1010],"t":"Special Forces Raid Mission Success & Casualties","r":[]},
  {"id":"hq-command-ranges","p":1,"b":[505,1012,812,1150],"t":"HQ Command Ranges & Reserve","r":["2.2"]},
+ {"id":"strategic-stage","p":10,"b":[20,48,182,184],"t":"Strategic Stage sequence","r":["6","1.7"]},
+ {"id":"administrative-stage","p":10,"b":[179,48,316,184],"t":"Administrative Stage sequence","r":["7","8"]},
  {"id":"action-stage-1","p":2,"b":[15,15,808,408],"t":"First Action Stage: Initiative Frontline Offensive","r":["9.1"]},
  {"id":"action-stage-2","p":2,"b":[15,410,808,780],"t":"Second Action Stage: Initiative Reserve Exploitation","r":["9.2"]},
  {"id":"action-stage-3","p":2,"b":[15,780,808,1145],"t":"Third Action Stage: Reaction Player Counteroffensive","r":["9.3"]},

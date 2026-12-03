@@ -1,14 +1,14 @@
 /* Sequence of play for one Game Turn, from rules [3], [5]-[9], [19] and the player aid's Action Stage summary.
    Each step: t = what to do, r = rule refs, c = chart ids, who = "both" | "init" | "react" (who acts). */
 window.RS_SOP = [
- {id:"strat", n:"1", name:"Strategic Stage", r:["6"], steps:[
+ {id:"strat", n:"1", name:"Strategic Stage", r:["6"], c:["strategic-stage"], steps:[
   {t:"World Opinion: award VPs for the WO marker's position (1 VP at position 3, 2 VP at position 6; max 2 per GT).", r:["6.1","20.4.4"], c:["victory-points"]},
   {t:"Initiative Determination: check the Battles Won marker. On 0 the Initiative stays; otherwise it goes to the side the marker favours. Flip the Initiative Player marker if it changes.", r:["6.2","15.5.6"]},
   {t:"Reset the Battles Won marker to 0.", r:["6.2"]},
   {t:"Cards (optional rule): each player draws two cards and plays each as an event or for supply.", r:["30.23"], opt:1},
   {t:"Assessing Reinforcements: place ground reinforcements in their entry/setup hexes, air reinforcements on a friendly air base (they count as having used 1 sortie), POMCUS arrivals per the scenario. Apply card effects, sunk convoys and interdicted WP supply lines.", r:["6.3","12"], c:["convoys","convoy-cargo"]}
  ]},
- {id:"admin", n:"2", name:"Administrative Stage", r:["7"], steps:[
+ {id:"admin", n:"2", name:"Administrative Stage", r:["7"], c:["administrative-stage"], steps:[
   {t:"Unit Assignment Phase: both players simultaneously assign modes. Ground units are Frontline or Reserve (Reserve limited by HQ capacity).", r:["7.1.1","15.2"], c:["hq-command-ranges"]},
   {t:"Naval units: At Sea or In Port.", r:["7.1.2","17.2"]},
   {t:"Air units: Interception or Offensive mode (not EWDA, CAP, EAB or FOB units). Place EWDA units in any controlled hex (no interception, no SP cost). Place CAP missions per [16.4.3.6].", r:["7.1.3","16.3","16.2.1","16.4.3.6"], c:["offensive-air-missions","interception-air-missions"]},
