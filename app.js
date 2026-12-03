@@ -1,7 +1,7 @@
 /* Red Strike Rules Assistant. Plain JS, no build step. Data: data/rules.js (RS_RULES), data/charts.js (RS_CHARTS), data/sop.js (RS_SOP). */
 (function(){
 "use strict";
-var VERSION = "2.2.0";
+var VERSION = "2.2.1";
 var D = document, R = window.RS_RULES || [], CH = window.RS_CHARTS || [], SOP = window.RS_SOP || [];
 var BYN = {}; R.forEach(function(s, i){ s.i = i; BYN[s.n] = s; });
 var SC = window.RS_SCEN || [], ER = window.RS_ERR || [];
