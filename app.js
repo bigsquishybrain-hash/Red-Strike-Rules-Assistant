@@ -1,7 +1,7 @@
 /* Red Strike Rules Assistant. Plain JS, no build step. Data: data/rules.js (RS_RULES), data/charts.js (RS_CHARTS), data/sop.js (RS_SOP). */
 (function(){
 "use strict";
-var VERSION = "2.0.0";
+var VERSION = "2.1.0";
 var D = document, R = window.RS_RULES || [], CH = window.RS_CHARTS || [], SOP = window.RS_SOP || [];
 var BYN = {}; R.forEach(function(s, i){ s.i = i; BYN[s.n] = s; });
 var SC = window.RS_SCEN || [], ER = window.RS_ERR || [];
@@ -706,6 +706,8 @@ TABS.about = function(el){
 /* ---------- boot ---------- */
 (function(){ var t = store.get("theme", "auto"); if(t === "light" || t === "dark") D.documentElement.setAttribute("data-theme", t); })();
 show(store.get("tab", "turn"));
-if("serviceWorker" in navigator && location.protocol !== "file:"){ window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
+if("serviceWorker" in navigator && location.protocol !== "file:"){ window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+  var hadSW = !!navigator.serviceWorker.controller, reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", function(){ if(hadSW && !reloaded){ reloaded = true; location.reload(); } }); }
 window.RSApp = {openRule: openRule, openChart: openChart, show: show};
 })();

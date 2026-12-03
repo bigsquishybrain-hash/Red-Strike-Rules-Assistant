@@ -25,8 +25,12 @@ self.addEventListener("activate", function(e){
 });
 self.addEventListener("fetch", function(e){
   if(e.request.method !== "GET") return;
+  var u = new URL(e.request.url), img = /[.](webp|png|jpg)$/.test(u.pathname);
+  if(u.origin !== location.origin) return;
+  /* app code and data: network first so a new release shows up on the next load; images: cache first */
+  if(!img){ e.respondWith(fetch(e.request).then(function(res){ if(res.ok){ var cp = res.clone(); caches.open(CACHE).then(function(c){ c.put(e.request, cp); }); } return res; }).catch(function(){ return caches.match(e.request, {ignoreSearch: true}); })); return; }
   e.respondWith(caches.match(e.request, {ignoreSearch: true}).then(function(r){
-    return r || fetch(e.request).then(function(res){ if(res.ok && new URL(e.request.url).origin === location.origin){ var cp = res.clone(); caches.open(CACHE).then(function(c){ c.put(e.request, cp); }); } return res; });
+    return r || fetch(e.request).then(function(res){ if(res.ok){ var cp = res.clone(); caches.open(CACHE).then(function(c){ c.put(e.request, cp); }); } return res; });
   }));
 });
 """ % (ver, json.dumps(core, indent=0), json.dumps(heavy, indent=0))
