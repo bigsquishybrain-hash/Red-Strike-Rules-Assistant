@@ -1,7 +1,7 @@
 /* Red Strike Rules Assistant. Plain JS, no build step. Data: data/rules.js (RS_RULES), data/charts.js (RS_CHARTS), data/sop.js (RS_SOP). */
 (function(){
 "use strict";
-var VERSION = "2.1.0";
+var VERSION = "2.2.0";
 var D = document, R = window.RS_RULES || [], CH = window.RS_CHARTS || [], SOP = window.RS_SOP || [];
 var BYN = {}; R.forEach(function(s, i){ s.i = i; BYN[s.n] = s; });
 var SC = window.RS_SCEN || [], ER = window.RS_ERR || [];
@@ -102,25 +102,40 @@ $("drClose").addEventListener("click", function(){ $("drawer").hidden = true; HI
 $("drBack").addEventListener("click", function(){ var n = HIST.pop(); if(n) openRule(n, true); });
 
 /* ---------- image viewer (charts and page scans), with pan and pinch zoom ---------- */
-var V = {s: 1, list: null, idx: 0, fit: true};
-/* the image is laid out at its zoomed size inside a scrolling box, so tall charts scroll vertically (wheel, scrollbar, touch) */
-function vApply(){ var im = $("vImg"); if(!im.naturalWidth) return; im.style.width = Math.round(im.naturalWidth * V.s) + "px"; im.style.height = "auto"; }
-function vFitZ(){ var b = $("vBody"), im = $("vImg"); return Math.min(1.25, (b.clientWidth - 4) / im.naturalWidth); }
-function vFit(){ var im = $("vImg"); if(!im.naturalWidth) return; V.s = vFitZ(); V.fit = true; vApply(); }
-function vZoom(f, cx, cy){ var b = $("vBody"), im = $("vImg"); if(!im.naturalWidth) return; V.fit = false;
-  var r = b.getBoundingClientRect(), px = cx == null ? b.clientWidth / 2 : cx, py = cy == null ? b.clientHeight / 2 : cy;
+var V = {s: 1, list: null, idx: 0, fit: true, nat: null, built: null};
+/* images are laid out at their zoomed size inside a scrolling box, so they scroll vertically (wheel, scrollbar, touch).
+   Page scans are one continuous column, like a PDF reader. */
+var PGMAX = {rules: 60, aid: 12, sb: 48, err: 5}, PGNAME = {rules: "Rulebook page ", aid: "Player aid page ", sb: "Scenario book page ", err: "Errata sheet page "};
+var PGSZ = {rules: [1075, 1521], aid: [1240, 1753], sb: [910, 1287], err: [1105, 1430]};
+function pad2(n){ return n < 10 ? "0" + n : "" + n; }
+function vImgs(){ return V.list ? Array.prototype.slice.call($("vPages").children) : [$("vImg")]; }
+function vNat(){ if(V.list) return PGSZ[V.list]; var im = $("vImg"); return im.naturalWidth ? [im.naturalWidth, im.naturalHeight] : null; }
+function vApply(){ var n = vNat(); if(!n) return; var w = Math.round(n[0] * V.s);
+  vImgs().forEach(function(im){ im.style.width = w + "px"; if(V.list) im.style.height = Math.round(w * PGSZ[V.list][1] / PGSZ[V.list][0]) + "px"; else im.style.height = "auto"; }); }
+function vFitZ(){ var b = $("vBody"), n = vNat(); return Math.min(V.list ? 2 : 1.25, (b.clientWidth - (V.list ? 12 : 4)) / n[0]); }
+function vFit(){ if(!vNat()) return; var b = $("vBody"), top = V.list ? curPageFrac() : null; V.s = vFitZ(); V.fit = true; vApply(); if(top) b.scrollTop = pageTop(top[0]) + top[1] * pageH(); }
+function vZoom(f, cx, cy){ var b = $("vBody"); if(!vNat()) return; V.fit = false;
+  var px = cx == null ? b.clientWidth / 2 : cx, py = cy == null ? b.clientHeight / 2 : cy;
   var ux = (b.scrollLeft + px) / V.s, uy = (b.scrollTop + py) / V.s, ns = Math.max(.1, Math.min(8, V.s * f));
   V.s = ns; vApply(); b.scrollLeft = ux * ns - px; b.scrollTop = uy * ns - py; }
 function vPlace(){ var w = $("viewer"); if(w.dataset.placed) return; var ww = Math.min(860, innerWidth - 16), hh = Math.min(Math.round(innerHeight * .74), innerHeight - 16);
   w.style.width = ww + "px"; w.style.height = hh + "px"; w.style.left = Math.max(8, (innerWidth - ww) / 2) + "px"; w.style.top = Math.max(8, (innerHeight - hh) / 4) + "px"; w.dataset.placed = 1; }
-function vOpen(src, title, foot){ vPlace(); V.fit = true; var im = $("vImg"); im.onload = function(){ vFit(); $("vBody").scrollTop = 0; $("vBody").scrollLeft = 0; }; im.src = src; $("vTitle").textContent = title; $("vFoot").innerHTML = foot || ""; $("viewer").hidden = false; if(im.complete && im.naturalWidth) vFit(); }
-function openChart(id){ var c = CHB[id]; if(!c) return; V.list = null; $("vPrev").hidden = $("vNext").hidden = true;
+function vMode(pages){ $("vImg").hidden = pages; $("vPages").hidden = !pages; $("vBody").classList.toggle("pages", pages); $("vPrev").hidden = $("vNext").hidden = !pages; }
+function vOpen(src, title, foot){ vPlace(); V.fit = true; V.list = null; vMode(false); var im = $("vImg"); im.onload = function(){ vFit(); $("vBody").scrollTop = 0; $("vBody").scrollLeft = 0; }; im.src = src; $("vTitle").textContent = title; $("vFoot").innerHTML = foot || ""; $("viewer").hidden = false; if(im.complete && im.naturalWidth) vFit(); }
+function openChart(id){ var c = CHB[id]; if(!c) return;
   vOpen("charts/" + id + ".webp", c.t, (c.r.length ? "Rules: " + refs(c.r) : "") + (c.p ? " <a class='cref' data-page='aid-" + c.p + "'>Whole player aid page " + c.p + "</a>" : " <span class='muted'>Separate terrain chart sheet, 21 Feb 2024</span>")); }
-var PGMAX = {rules: 60, aid: 12, sb: 48, err: 5}, PGNAME = {rules: "Rulebook page ", aid: "Player aid page ", sb: "Scenario book page ", err: "Errata sheet page "};
-function openPage(key){ var m = /^(rules|aid|sb|err)-(\d+)$/.exec(key); if(!m) return; V.list = m[1]; V.idx = +m[2]; showPage(); }
-function showPage(){ var max = PGMAX[V.list]; V.idx = Math.max(1, Math.min(max, V.idx)); $("vPrev").hidden = $("vNext").hidden = false;
-  var pad = V.idx < 10 ? "0" + V.idx : V.idx; vOpen("pages/" + V.list + "-" + pad + ".webp", PGNAME[V.list] + V.idx + " of " + max, ""); }
-$("vPrev").onclick = function(){ V.idx--; showPage(); }; $("vNext").onclick = function(){ V.idx++; showPage(); };
+function pageH(){ return Math.round(PGSZ[V.list][0] * V.s * PGSZ[V.list][1] / PGSZ[V.list][0]) + 8; }
+function pageTop(i){ var k = $("vPages").children[i - 1]; return k ? k.offsetTop : 0; }
+function curPageFrac(){ var b = $("vBody"), h = pageH(), t = b.scrollTop + 1, i = Math.min(PGMAX[V.list], Math.floor(t / h) + 1); return [i, (t - pageTop(i)) / h]; }
+function pageTitle(){ $("vTitle").textContent = PGNAME[V.list] + V.idx + " of " + PGMAX[V.list]; }
+function openPage(key){ var m = /^(rules|aid|sb|err)-(\d+)$/.exec(key); if(!m) return;
+  vPlace(); var list = m[1], max = PGMAX[list], pg = Math.max(1, Math.min(max, +m[2]));
+  if(V.built !== list){ var h = ""; for(var i = 1; i <= max; i++) h += "<img loading='lazy' decoding='async' alt='" + PGNAME[list] + i + "' data-pg='" + i + "' src='pages/" + list + "-" + pad2(i) + ".webp'>"; $("vPages").innerHTML = h; V.built = list; }
+  V.list = list; V.idx = pg; vMode(true); $("vFoot").innerHTML = "<span class='muted'>Scroll for the next page. Ctrl+wheel or pinch to zoom.</span>"; $("viewer").hidden = false;
+  V.s = vFitZ(); V.fit = true; vApply(); pageTitle(); $("vBody").scrollLeft = 0; $("vBody").scrollTop = pageTop(pg); }
+function gotoPage(d){ if(!V.list) return; V.idx = Math.max(1, Math.min(PGMAX[V.list], curPageFrac()[0] + d)); $("vBody").scrollTop = pageTop(V.idx); pageTitle(); }
+$("vPrev").onclick = function(){ gotoPage(-1); }; $("vNext").onclick = function(){ gotoPage(1); };
+$("vBody").addEventListener("scroll", function(){ if(!V.list) return; var i = curPageFrac()[0]; if(i !== V.idx){ V.idx = i; pageTitle(); } }, {passive: true});
 $("vClose").onclick = function(){ $("viewer").hidden = true; $("vImg").removeAttribute("src"); };
 $("vFit").onclick = vFit; $("vIn").onclick = function(){ vZoom(1.4); }; $("vOut").onclick = function(){ vZoom(1 / 1.4); };
 $("vFoot").addEventListener("click", function(e){ if(e.target.closest("a.ref")) $("viewer").hidden = true; });
