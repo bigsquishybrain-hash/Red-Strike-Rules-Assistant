@@ -1,7 +1,7 @@
 /* Red Strike Rules Assistant. Plain JS, no build step. Data: data/rules.js (RS_RULES), data/charts.js (RS_CHARTS), data/sop.js (RS_SOP). */
 (function(){
 "use strict";
-var VERSION = "2.2.1";
+var VERSION = "2.3.0";
 var D = document, R = window.RS_RULES || [], CH = window.RS_CHARTS || [], SOP = window.RS_SOP || [];
 var BYN = {}; R.forEach(function(s, i){ s.i = i; BYN[s.n] = s; });
 var SC = window.RS_SCEN || [], ER = window.RS_ERR || [];
@@ -32,12 +32,18 @@ function tagHtml(n){ var k = kindOf(n); return k === "adv" ? "<span class='tag a
 function optCount(){ return Object.keys(OPT).filter(function(k){ return OPT[k]; }).length; }
 function modeText(){ return (MODE.std && MODE.adv) ? "Standard + Advanced" : MODE.adv ? "Advanced" : MODE.std ? "Standard" : "Core only"; }
 var MODEW = [];
-function modeChanged(){ store.set("mode", MODE); store.set("opt", OPT); $("mOpt").textContent = optCount() + " optional rule" + (optCount() === 1 ? "" : "s") + " on"; MODEW.forEach(function(f){ try{ f(); }catch(e){} }); }
+function modeChanged(){ store.set("mode", MODE); store.set("opt", OPT); $("mOpt").textContent = optCount() + " special rule" + (optCount() === 1 ? "" : "s"); MODEW.forEach(function(f){ try{ f(); }catch(e){} }); }
 $("mStd").checked = !!MODE.std; $("mAdv").checked = !!MODE.adv;
 $("mStd").onchange = function(){ MODE.std = this.checked; modeChanged(); };
 $("mAdv").onchange = function(){ MODE.adv = this.checked; modeChanged(); };
-$("mOpt").onclick = function(e){ e.preventDefault(); show("rules"); setTimeout(function(){ var o = $("optBox"); if(o){ o.open = true; o.scrollIntoView({block: "start"}); } }, 30); };
-$("mOpt").textContent = optCount() + " optional rules on";
+function drawOpt(){ $("optG").innerHTML = "<div class='oh'>Special rules (section 30). Ticked rules count as in play for search, the rule viewer and Ask.</div>" + R.filter(function(s){ return /^30\.\d+$/.test(s.n); }).map(function(s){ return "<label><input type='checkbox' data-opt='" + s.n + "'" + (OPT[s.n] ? " checked" : "") + "> <span>" + s.n + " " + esc(s.t) + "</span></label>"; }).join(""); }
+$("optG").addEventListener("change", function(e){ var k = e.target.dataset.opt; if(k){ OPT[k] = e.target.checked; modeChanged(); } });
+D.addEventListener("click", function(e){ if(!e.target.closest("#optDD")) $("optDD").open = false; });
+$("optDD").addEventListener("toggle", function(){ if(this.open){ var p = $("optG"); p.classList.remove("r"); if(this.getBoundingClientRect().left + Math.min(340, innerWidth * .86) > innerWidth - 8) p.classList.add("r"); } });
+function pickScen(id){ store.set("scen", id); $("scSel").value = id; $("scGo").hidden = !id; $("scGo").dataset.id = id; }
+$("scSel").onchange = function(){ pickScen(this.value); };
+$("scGo").onclick = function(e){ e.preventDefault(); show("scen"); openScen(this.dataset.id); };
+drawOpt(); $("mOpt").textContent = optCount() + " special rule" + (optCount() === 1 ? "" : "s"); (function(){ var sid = store.get("scen", ""); if(sid && $("scSel").querySelector("option[value='" + sid + "']")) pickScen(sid); })();
 
 /* ---------- rule refs ---------- */
 function refA(n, label){ var ok = !!BYN[n]; return "<a class='ref" + (ok ? "" : " dead") + "' data-r='" + esc(n) + "'>" + esc(label || n) + "</a>"; }
@@ -454,7 +460,6 @@ TABS.missions = function(el){
 TABS.rules = function(el){
   el.innerHTML = "<div class='card'><input type='search' id='rq' placeholder='Search the living rules (June 2024), e.g. repulse, CAP, 16.4.3.6' autocomplete='off'>" +
     "<label class='chk small' style='margin-top:6px'><input type='checkbox' id='rAll'> Include rules not in play</label><div id='rres' style='margin-top:8px'></div></div>" +
-    "<details class='card' id='optBox'><summary><b>Optional rules (section 30)</b> <span class='small muted' id='optN'></span></summary><p class='small muted'>Ticked optional rules count as in play for search, the rule viewer and Ask.</p><div class='optgrid' id='optG'></div></details>" +
     "<div class='card' id='rtree'></div>" +
     "<details class='card'><summary><b>Errata &amp; Clarifications, March 2024</b> <span class='small muted'>(" + ER.length + " entries, already folded into the June 2024 living rules)</span></summary><div id='errL'></div></details>";
   function drawTree(){
@@ -462,10 +467,7 @@ TABS.rules = function(el){
     $("rtree").innerHTML = "<h2>Rulebook contents <a class='cref' data-page='rules-1'>Page scans</a> <span class='small muted'>" + esc(modeText()) + " game</span></h2>" + tops.map(function(t){
       return "<details class='ch'><summary class='" + (inPlay(t.n) ? "" : "off") + "'>" + esc(t.n + ". " + t.t) + tagHtml(t.n) + "</summary><ul>" + [t].concat(kids(t.n)).map(function(k){ var d = k.n.split(".").length - 1; return "<li data-r='" + k.n + "' class='" + (inPlay(k.n) ? "" : "off") + "' style='padding-left:" + (d * 14) + "px'><b>" + k.n + "</b> " + esc(k.t) + (kindOf(k.n) !== kindOf(t.n) ? tagHtml(k.n) : "") + "</li>"; }).join("") + "</ul></details>";
     }).join("");
-    $("optN").textContent = optCount() + " on";
   }
-  $("optG").innerHTML = R.filter(function(s){ return /^30\.\d+$/.test(s.n); }).map(function(s){ return "<label class='chk small'><input type='checkbox' data-opt='" + s.n + "'" + (OPT[s.n] ? " checked" : "") + "> " + s.n + " " + esc(s.t) + "</label>"; }).join("");
-  $("optG").addEventListener("change", function(e){ var k = e.target.dataset.opt; if(k){ OPT[k] = e.target.checked; modeChanged(); } });
   $("errL").innerHTML = ER.map(function(x){ return "<div class='errbox'><b>" + refA(x.n) + " " + esc(x.t) + "</b> <a class='cref' data-page='err-" + x.p + "'>sheet p." + x.p + "</a>" + x.x.map(function(p){ return "<div>" + linkText(p) + "</div>"; }).join("") + "</div>"; }).join("");
   $("rtree").addEventListener("click", function(e){ var li = e.target.closest("li[data-r]"); if(li) openRule(li.dataset.r); });
   var IDX = R.map(function(s){ return {s: s, t: (s.n + " " + s.t).toLowerCase(), x: s.x.join(" ").toLowerCase()}; });

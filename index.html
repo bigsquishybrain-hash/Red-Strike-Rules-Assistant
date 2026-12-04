@@ -25,10 +25,13 @@
     <button class="die-btn" id="hdrDie" title="Roll 1d10 (0 counts as 10)"><span class="die" id="hdrDieVal">?</span><span class="lbl">1d10</span></button>
     <span class="ver" id="ver"></span>
   </div>
-  <div class="modebar"><span class="small muted">Rules in play:</span>
+  <div class="modebar"><label class="small muted" for="scSel">Scenario</label>
+    <select id="scSel" aria-label="Scenario"><option value="">None picked</option><option value="S1">S1 Crossing Swords</option><option value="S2">S2 Able Archer (Missile Combat)</option><option value="S3">S3 Red Flag</option><option value="S4">S4 Sedan 1989</option><option value="S5">S5 Baltops</option><option value="S6">S6 North Sea</option><option value="S7">S7 Red October</option><option value="S8">S8 Birds And Wolves</option><option value="S9">S9 Northern Oil</option><option value="S10">S10 Reforger</option><option value="B1">B1 Fulda Gap</option><option value="B2">B2 Berlin Blockade</option><option value="B3">B3 North German Plains</option><option value="B4">B4 Bavarian Option</option><option value="B5">B5 Miami 1989</option><option value="B6">B6 Valkyrie's Embrace</option><option value="C1">C1 99 Red Balloons</option><option value="C2">C2 We Didn't Start the Fire</option><option value="C3">C3 Land of Confusion</option><option value="C4">C4 Two Tribes</option></select>
+    <a class="small" id="scGo" href="#" hidden>Briefing</a>
+    <span class="small muted">Rules in play:</span>
     <label class="chk"><input type="checkbox" id="mStd"> Standard</label>
     <label class="chk"><input type="checkbox" id="mAdv"> Advanced</label>
-    <a class="small" id="mOpt" href="#" data-goopt="1"></a></div>
+    <details class="optdd" id="optDD"><summary id="mOpt">0 special rules</summary><div class="optpanel" id="optG"></div></details></div>
   <nav id="tabs" role="tablist">
     <button data-tab="turn">Turn</button>
     <button data-tab="combat">Ground Combat</button>
