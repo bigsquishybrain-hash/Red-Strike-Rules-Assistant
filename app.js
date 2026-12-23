@@ -1,7 +1,7 @@
 /* Red Strike Rules Assistant. Plain JS, no build step. Data: data/rules.js (RS_RULES), data/charts.js (RS_CHARTS), data/sop.js (RS_SOP). */
 (function(){
 "use strict";
-var VERSION = "2.3.0";
+var VERSION = "2.3.1";
 var D = document, R = window.RS_RULES || [], CH = window.RS_CHARTS || [], SOP = window.RS_SOP || [];
 var BYN = {}; R.forEach(function(s, i){ s.i = i; BYN[s.n] = s; });
 var SC = window.RS_SCEN || [], ER = window.RS_ERR || [];
@@ -347,10 +347,10 @@ TABS.combat = function(el){
   }
   el.addEventListener("input", function(e){
     var t = e.target, v = t.type === "checkbox" ? t.checked : t.tagName === "SELECT" ? t.value : t.value;
-    if(t.dataset.a != null){ var s = st.att[+t.dataset.a]; s[t.dataset.k] = t.type === "number" ? num(v) : v; }
-    else if(t.dataset.d){ st.def[t.dataset.d] = t.type === "number" ? num(v) : v; }
+    if(t.dataset.a != null){ var s = st.att[+t.dataset.a]; s[t.dataset.k] = t.type === "number" ? (v === "" ? "" : num(v)) : v; }
+    else if(t.dataset.d){ st.def[t.dataset.d] = t.type === "number" ? (v === "" ? "" : num(v)) : v; }
     else if(t.id === "manual"){ var n = Math.round(num(v)); st.roll = n >= 1 && n <= 10 ? n : null; }
-    else if(t.id){ st[t.id] = t.type === "number" ? num(v) : v; }
+    else if(t.id){ st[t.id] = t.type === "number" ? (v === "" ? "" : num(v)) : v; }
     save(); calc();
   });
   el.addEventListener("click", function(e){
@@ -397,7 +397,7 @@ TABS.air = function(el){
     o.innerHTML = "<div class='result " + (hits ? "pass" : "fail") + "'><div class='code'>" + hits + " hit" + (hits === 1 ? "" : "s") + "</div><div class='small'>" + (K[2] ? "Ground row" : "Air/naval row") + ", box " + (box < 0 ? "&lt;0" : box) + "</div><ul class='why'><li>" + lines.join("</li><li>") + "</li></ul></div>";
   }
   el.addEventListener("input", function(e){ var t = e.target; if(t.id === "kind"){ st.kind = t.value; store.set("air", st); render(); return; }
-    if(t.id === "r1" || t.id === "r2"){ var n = Math.round(num(t.value)); st[t.id] = n >= 1 && n <= 10 ? n : null; } else st[t.id] = num(t.value); store.set("air", st); calc(); });
+    if(t.id === "r1" || t.id === "r2"){ var n = Math.round(num(t.value)); st[t.id] = n >= 1 && n <= 10 ? n : null; } else st[t.id] = t.value === "" ? "" : num(t.value); store.set("air", st); calc(); });
   el.addEventListener("click", function(e){ if(e.target.id === "fire"){ st.r1 = d10(); st.r2 = st.kind === "mine" ? null : d10(); logRoll("Air/naval fire / ECM", st.r1 + (st.r2 ? " / " + st.r2 : "")); spin($("hdrDieVal"), st.r1); store.set("air", st); render(); } });
   render();
 };
@@ -441,7 +441,7 @@ TABS.missions = function(el){
     i = el.querySelector("[data-info='rc']"); if(i){ var n = RC[st.rc.ter][st.rc.tgt][st.rc.side === "WP" ? 0 : 1]; i.innerHTML = "Success on " + n + " or less: place a Reconnoitred marker. Air casualty on 10+ after DRMs (+ADN, +&frac12; target AA); SF casualty on 7+. Each casualty permanently lowers the available missions by 1."; }
   }
   function show(id, ok, txt){ var o = el.querySelector("[data-mout='" + id + "']"); if(o) o.innerHTML = " <span class='pill' style='font-size:.85rem;" + (ok === true ? "background:var(--good);color:#fff;border-color:var(--good)" : ok === false ? "background:var(--bad);color:#fff;border-color:var(--bad)" : "background:var(--warn);color:#fff;border-color:var(--warn)") + "'>" + txt + "</span>"; }
-  el.addEventListener("input", function(e){ var t = e.target, k = t.dataset.m; if(!k) return; var p = k.split("."), v = t.type === "checkbox" ? t.checked : t.type === "number" ? num(t.value) : (/^\d+$/.test(t.value) ? +t.value : t.value); st[p[0]][p[1]] = v; save(); info(); });
+  el.addEventListener("input", function(e){ var t = e.target, k = t.dataset.m; if(!k) return; var p = k.split("."), v = t.type === "checkbox" ? t.checked : t.type === "number" ? (t.value === "" ? "" : num(t.value)) : (/^\d+$/.test(t.value) ? +t.value : t.value); st[p[0]][p[1]] = v; save(); info(); });
   el.addEventListener("click", function(e){
     var b = e.target.closest("[data-roll]"); if(!b) return; var id = b.dataset.roll, r = d10(); spin($("hdrDieVal"), r);
     if(id === "tw"){ var n = twTarget(); show(id, r <= n, "Rolled " + r + ": " + (r <= n ? "withdrawal succeeds (move up to 2 hexes)" : "fails, combat goes ahead")); logRoll("Tactical withdrawal", r); }
